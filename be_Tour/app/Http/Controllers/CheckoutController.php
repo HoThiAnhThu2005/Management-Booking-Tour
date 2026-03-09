@@ -23,11 +23,11 @@ class CheckoutController
     public function vnpay_payment(Request $request)
 {
     $data = $request->all();
-    
-    $vnp_TmnCode = "MUAP6QM1"; 
+
+    $vnp_TmnCode = "MUAP6QM1";
     $vnp_HashSecret = "XIWHI99518JWD94QL9737ZS6EHYOWXJL";
     $vnp_Url = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-    
+
     // QUAN TRỌNG: Thay link localhost bằng link Ngrok
     $vnp_Returnurl = "https://unmauled-jeannie-nonappendent.ngrok-free.dev/payment/vnpay/return";
 
@@ -37,7 +37,7 @@ class CheckoutController
     $vnp_Amount = $data['total_vnpay'] * 100;
     $vnp_Locale = "vn";
     $vnp_IpAddr = $_SERVER['REMOTE_ADDR'];
-    
+
 
     $inputData = array(
         "vnp_Version" => "2.1.0",
@@ -85,14 +85,14 @@ class CheckoutController
 {
     $vnp_HashSecret = env('VNP_HASH_SECRET');
     $inputData = $request->all();
-    
+
     // Lấy chữ ký từ URL
     $vnp_SecureHash = $inputData['vnp_SecureHash'];
-    
+
     // Xóa các tham số không cần thiết trước khi hash check
     unset($inputData['vnp_SecureHash']);
     unset($inputData['vnp_SecureHashType']);
-    
+
     ksort($inputData);
     $i = 0;
     $hashData = "";
@@ -110,26 +110,26 @@ class CheckoutController
     // 1. Kiểm tra tính toàn vẹn dữ liệu (Checksum)
     if ($secureHash == $vnp_SecureHash) {
         // Checksum hợp lệ
-        
+
         $orderId = $inputData['vnp_TxnRef'];
         $amount = $inputData['vnp_Amount'] / 100; // Chia lại cho 100 để ra số tiền gốc
 
         if ($request->vnp_ResponseCode == '00') {
             // --- THANH TOÁN THÀNH CÔNG ---
-            
+
             // TODO: Cập nhật trạng thái đơn hàng trong Database
             // $order = DatTour::find($orderId);
-            // $order->status = 'PAID'; 
+            // $order->status = 'PAID';
             // $order->save();
 
             // Nếu dùng Vue/React tách biệt, hãy redirect về URL frontend kèm tham số
             // return redirect('http://localhost:3000/ket-qua-thanh-toan?status=success&orderId=' . $orderId);
-            
+
             // Nếu dùng Blade Laravel thông thường:
             return view('payment.success', compact('orderId'));
         } else {
             // --- THANH TOÁN THẤT BẠI / HỦY BỎ ---
-            
+
             // return redirect('http://localhost:3000/ket-qua-thanh-toan?status=failed');
             return view('payment.failed');
         }
@@ -148,7 +148,7 @@ class CheckoutController
     # 2) RETURN URL – VERIFY CHUẨN!!??
     # ===========================================================
 
-    
+
 //     public function vnpay_return(Request $request)
 //     {
 //         $inputData = $request->all();
@@ -185,7 +185,7 @@ public function vnpay_ipn(Request $request)
     $vnp_SecureHash = $inputData['vnp_SecureHash'];
     unset($inputData['vnp_SecureHash']);
     unset($inputData['vnp_SecureHashType']);
-    
+
     ksort($inputData);
     $i = 0;
     $hashData = "";
@@ -197,18 +197,18 @@ public function vnpay_ipn(Request $request)
             $i = 1;
         }
     }
-    
+
     $secureHash = hash_hmac('sha512', $hashData, $vnp_HashSecret);
 
     // --- BẮT ĐẦU KIỂM TRA DỮ LIỆU ---
     try {
         // 1. Check Valid Signature (Chữ ký hợp lệ)
         if ($secureHash == $vnp_SecureHash) {
-            
+
             // Lấy thông tin đơn hàng từ DB
             $orderId = $inputData['vnp_TxnRef'];
             $vnp_Amount = $inputData['vnp_Amount'] / 100; // Số tiền thanh toán
-            
+
             // Tìm đơn hàng trong Database
             // Ví dụ: $order = DatTour::where('id', $orderId)->first();
             // Ở đây mình giả lập biến $order
@@ -216,16 +216,16 @@ public function vnpay_ipn(Request $request)
 
             // 2. Check Order Exists (Đơn hàng có tồn tại không)
             if ($order != NULL) {
-                
+
                 // 3. Check Order Amount (Số tiền có khớp không)
                 // Giả sử trong DB bạn lưu cột 'total_money'
-                if ($order->total_money == $vnp_Amount) { 
-                    
+                if ($order->total_money == $vnp_Amount) {
+
                     // 4. Check Order Status (Đơn hàng đã xử lý chưa)
                     // Nếu Status = NULL hoặc Pending thì mới xử lý
                     // Nếu đã = Paid rồi thì không làm gì cả (tránh cộng tiền 2 lần)
                     if ($order->status !== 'Success' && $order->status !== 'Canceled') {
-                        
+
                         if ($inputData['vnp_ResponseCode'] == '00') {
                             // --- TRẠNG THÁI THÀNH CÔNG ---
                             $order->status = 'Success'; // Cập nhật trạng thái
@@ -234,14 +234,14 @@ public function vnpay_ipn(Request $request)
 
                             // (Optional) Tạo bản ghi trong bảng ThanhToan
                             // ThanhToan::create([...]);
-                            
+
                             // Trả về cho VNPAY biết là đã cập nhật thành công
                             return response()->json(['RspCode' => '00', 'Message' => 'Confirm Success']);
                         } else {
                             // --- TRẠNG THÁI THẤT BẠI ---
                             $order->status = 'Failed';
                             $order->save();
-                            
+
                             return response()->json(['RspCode' => '00', 'Message' => 'Confirm Success']);
                         }
                     } else {

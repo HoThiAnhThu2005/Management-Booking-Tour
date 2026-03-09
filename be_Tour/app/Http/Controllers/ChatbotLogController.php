@@ -47,7 +47,7 @@ class ChatbotLogController extends Controller
     {
         try {
             $request->validate([
-                'id_khach_hang' => 'required|uuid',
+                'id_khach_hang' => 'required',
                 'noi_dung' => 'required|string'
             ]);
 
@@ -63,7 +63,6 @@ class ChatbotLogController extends Controller
 
             // Gọi Gemini để lấy phản hồi
             $response = $this->geminiService->chat($userMessage);
-
             // Lưu phản hồi của chatbot
             ChatbotLog::create([
                 'id_khach_hang' => $userId,
@@ -114,17 +113,17 @@ class ChatbotLogController extends Controller
             ]);
 
             $question = $request->input('question');
-            
+
             // Lấy dữ liệu tour để cung cấp context cho chatbot
             $tours = TourDuLich::select('ten_tour', 'mo_ta', 'gia_nguoi_lon', 'ngay_di', 'ngay_ve')
                 ->with('danhMuc:id,ten_danh_muc')
                 ->where('trang_thai', 'hoat_dong')
                 ->limit(20)
                 ->get();
-            
+
             // Lấy danh mục tour
             $categories = DanhMuc::select('id', 'ten_danh_muc')->get();
-            
+
             // Format dữ liệu tour thành string
             $toursInfo = "Danh sách tour du lịch trong nước hiện có:\n";
             if ($tours->isNotEmpty()) {
@@ -137,15 +136,15 @@ class ChatbotLogController extends Controller
             } else {
                 $toursInfo .= "Hiện chưa có tour nào\n";
             }
-            
+
             $categoriesInfo = "Các loại tour: " . ($categories->isNotEmpty() ? $categories->pluck('ten_danh_muc')->implode(', ') : "Chưa có danh mục");
-            
+
             // Thêm context vào câu hỏi
             $contextQuestion = "Thông tin về NHTravel:\n"
                 . $toursInfo . "\n"
                 . $categoriesInfo . "\n\n"
                 . "Câu hỏi của khách hàng: " . $question;
-            
+
             $response = $this->geminiService->chat($contextQuestion);
 
             return response()->json([
@@ -182,7 +181,7 @@ class ChatbotLogController extends Controller
     {
         try {
             $log = ChatbotLog::find($id);
-            
+
             if (!$log) {
                 return response()->json([
                     'success' => false,
